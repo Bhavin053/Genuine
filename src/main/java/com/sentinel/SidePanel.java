@@ -51,17 +51,15 @@ public class SidePanel {
 
         // HEADER
 
-        Label logo = new Label("⬡");
+        ImageView logo = new ImageView(new javafx.scene.image.Image(App.class.getResourceAsStream("/genuine-logo.jpg")));
+        logo.setFitWidth(38); logo.setFitHeight(38); logo.setPreserveRatio(true);
 
-        logo.setStyle(
-                "-fx-text-fill: #42A5F5;" +
-                        "-fx-font-size: 30px;"
-        );
 
-        Label title = new Label("SENTINEL");
 
-        title.setFont(Font.font("Arial", FontWeight.BOLD, 22));
-        title.setTextFill(Color.WHITE);
+        Label title = new Label("Genuine");
+
+        title.setFont(Font.font("Footlight MT Light", 24));
+        title.setTextFill(Color.web("#78cce2"));
 
         Button closeButton = new Button("×");
 
@@ -91,7 +89,7 @@ public class SidePanel {
                 "Your Digital Security Assistant"
         );
 
-        heading.setFont(Font.font("Arial", FontWeight.BOLD, 19));
+        heading.setFont(Font.font("Footlight MT Light", 21));
         heading.setTextFill(Color.WHITE);
         heading.setWrapText(true);
 
@@ -99,7 +97,7 @@ public class SidePanel {
                 "Verify messages before you trust them."
         );
 
-        subtitle.setTextFill(Color.LIGHTGRAY);
+        subtitle.setTextFill(Color.web("#78cce2"));
         subtitle.setWrapText(true);
 
         VBox welcome = new VBox(8, heading, subtitle);
@@ -111,7 +109,7 @@ public class SidePanel {
         Label screenshotTitle = new Label("SCREENSHOT ANALYSIS");
 
         screenshotTitle.setStyle(
-                "-fx-text-fill: white;" +
+                "-fx-text-fill: #e4eff0;" +
                         "-fx-font-size: 15px;"
         );
 
@@ -119,17 +117,20 @@ public class SidePanel {
                 "Capture or upload a message for analysis."
         );
 
-        screenshotDescription.setTextFill(Color.LIGHTGRAY);
+        screenshotDescription.setTextFill(Color.web("#e4eff0"));
         screenshotDescription.setWrapText(true);
 
         // SCREENSHOT BUTTONS
 
-        Button captureButton = new Button("Capture Screen");
-        Button uploadButton = new Button("Upload Image");
-        Button addMoreButton = new Button("＋ Add More Screenshots");
+        Button captureButton = new Button();
+        ImageView cameraIcon = new ImageView(new javafx.scene.image.Image(App.class.getResourceAsStream("/genuine-camera.png")));
+        cameraIcon.setFitWidth(56); cameraIcon.setFitHeight(56); cameraIcon.setPreserveRatio(true);
+        captureButton.setGraphic(cameraIcon);
+        captureButton.setTooltip(new Tooltip("Take a screenshot"));
+        Button addMoreButton = new Button("+");
+        addMoreButton.setTooltip(new Tooltip("Add another screenshot"));
 
         styleButton(captureButton);
-        styleButton(uploadButton);
         styleButton(addMoreButton);
 
         // SCREENSHOT COLLECTION
@@ -209,8 +210,7 @@ public class SidePanel {
 
         HBox screenshotButtons = new HBox(
                 10,
-                captureButton,
-                uploadButton
+                captureButton
         );
 
         screenshotButtons.setAlignment(Pos.CENTER_LEFT);
@@ -319,6 +319,15 @@ public class SidePanel {
 
             analysisTask.thenAccept(response -> {
 
+                if (message.isEmpty()) {
+                    try {
+                        ScreenshotHistory.save(new ArrayList<>(capturedScreenshots));
+                    } catch (Exception storageError) {
+                        javafx.application.Platform.runLater(() -> new Alert(Alert.AlertType.ERROR,
+                                "Analysis succeeded, but screenshot history could not be saved: " + storageError.getMessage()).show());
+                    }
+                }
+
                 javafx.application.Platform.runLater(() -> {
 
                     analyseButton.setDisable(false);
@@ -399,11 +408,20 @@ public class SidePanel {
         Button identityAnalyseButton = new Button("Analyse Identity");
         styleButton(identityAnalyseButton);
         identityAnalyseButton.setOnAction(event -> {
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("Identity Check");
-            alert.setHeaderText("Identity analysis is not connected yet");
-            alert.setContentText("The account details are ready to be entered, but Sentinel's identity comparison service has not been implemented yet.");
-            alert.showAndWait();
+            identityAnalyseButton.setDisable(true);
+            identityAnalyseButton.setText("Comparing...");
+            PythonConnector.compareIdentityAsync(firstUsername.getText(), firstPlatform.getText(), firstHandle.getText(),
+                    secondUsername.getText(), secondPlatform.getText(), secondHandle.getText())
+                    .whenComplete((result, error) -> javafx.application.Platform.runLater(() -> {
+                        identityAnalyseButton.setDisable(false);
+                        identityAnalyseButton.setText("Analyse Identity");
+                        Alert alert = new Alert(error == null ? Alert.AlertType.INFORMATION : Alert.AlertType.ERROR);
+                        alert.setTitle("Identity Check");
+                        alert.setHeaderText(error == null ? "Profile comparison" : "Comparison failed");
+                        alert.setContentText(error == null ? result : error.getMessage());
+                        alert.getDialogPane().setPrefWidth(520);
+                        alert.showAndWait();
+                    }));
         });
 
         VBox identityCard = new VBox(15, identityTitle, identityDescription,
@@ -441,6 +459,8 @@ public class SidePanel {
             welcome.setManaged(!showIdentity);
         });
 
+        applyInterfacePreference(screenshotCard, textCard);
+
         // FOOTER
 
         Button historyButton = new Button("Recent Activity");
@@ -449,13 +469,8 @@ public class SidePanel {
         styleButton(historyButton);
         styleButton(settingsButton);
 
-        settingsButton.setOnAction(event -> {
-            TextInputDialog dialog = new TextInputDialog();
-            dialog.setTitle("Beta Access");
-            dialog.setHeaderText("Sentinel beta access code");
-            dialog.setContentText("Enter the access code shared with beta testers. Leave blank to clear it:");
-            dialog.showAndWait().ifPresent(BetaAccessCodeStore::saveAccessCode);
-        });
+        settingsButton.setOnAction(event -> showSettings(screenshotCard, textCard));
+        historyButton.setOnAction(event -> showScreenshotHistory());
 
         HBox footer = new HBox(
                 12, historyButton, settingsButton
@@ -506,7 +521,7 @@ public class SidePanel {
         root.setPadding(new Insets(20));
 
         root.setStyle(
-                "-fx-background-color: #171B24;" +
+                "-fx-background-color: #002439;" +
                         "-fx-background-radius: 18 0 0 18;"
         );
 
@@ -529,6 +544,118 @@ public class SidePanel {
         );
 
         panelStage.show();
+    }
+
+    private void showScreenshotHistory() {
+        Stage history = new Stage();
+        history.initOwner(panelStage);
+        history.setTitle("Genuine Recent Activities");
+        VBox entries = new VBox(12);
+        entries.setPadding(new Insets(18));
+        entries.setStyle("-fx-background-color: #002439; -fx-font-family: 'Footlight MT Light';");
+        ScrollPane scroll = new ScrollPane(entries);
+        scroll.setFitToWidth(true);
+        Runnable refresh = () -> {
+            entries.getChildren().clear();
+            try {
+                List<ScreenshotHistory.Entry> saved = ScreenshotHistory.list();
+                if (saved.isEmpty()) entries.getChildren().add(new Label("No analyzed screenshots saved yet."));
+                for (ScreenshotHistory.Entry entry : saved) {
+                    ImageView image = new ImageView(convertToFxImage(entry.image()));
+                    image.setFitWidth(340); image.setFitHeight(230); image.setPreserveRatio(true);
+                    Label timestamp = new Label(entry.savedAt());
+                    Button delete = new Button("Delete"); styleButton(delete);
+                    delete.setOnAction(e -> { try { ScreenshotHistory.delete(entry.id()); refreshHistoryLater(history); } catch (Exception ex) { new Alert(Alert.AlertType.ERROR, ex.getMessage()).show(); } });
+                    VBox row = new VBox(8, timestamp, image, delete);
+                    row.setPadding(new Insets(12)); row.setStyle("-fx-background-color: #005066; -fx-background-radius: 10;");
+                    entries.getChildren().add(row);
+                }
+            } catch (Exception ex) { entries.getChildren().add(new Label("Could not load screenshot history: " + ex.getMessage())); }
+        };
+        entries.getProperties().put("refreshHistory", refresh);
+        refresh.run();
+        history.setScene(new Scene(scroll, 410, 600));
+        history.show();
+    }
+
+    private void refreshHistoryLater(Stage history) {
+        Object callback = history.getScene().getRoot() instanceof ScrollPane pane
+                ? ((VBox) pane.getContent()).getProperties().get("refreshHistory") : null;
+        if (callback instanceof Runnable refresh) refresh.run();
+    }
+
+    private void showSettings(VBox screenshotCard, VBox textCard) {
+        Stage settings = new Stage();
+        settings.initOwner(panelStage);
+        settings.setTitle("Genuine Settings");
+        Label title = new Label("Settings");
+        title.setFont(Font.font("Footlight MT Light", 24));
+        Button beta = new Button("Beta Test");
+        Button customize = new Button("Customize");
+        styleButton(beta); styleButton(customize);
+        VBox page = new VBox(16, title, beta, customize);
+        page.setPadding(new Insets(24));
+        page.setStyle("-fx-background-color: #002439; -fx-font-family: 'Footlight MT Light';");
+        beta.setOnAction(e -> {
+            Label betaTitle = new Label("Beta Test");
+            betaTitle.setFont(Font.font("Footlight MT Light", 24));
+            Label instructions = new Label("Enter the beta access code shared with you.");
+            instructions.setWrapText(true);
+            TextField codeInput = new TextField(BetaAccessCodeStore.getAccessCode());
+            codeInput.setPromptText("Beta access code");
+            Label saveStatus = new Label();
+            saveStatus.setTextFill(Color.web("#78cce2"));
+            Button saveCode = new Button("Save Code");
+            Button clearCode = new Button("Clear Code");
+            Button back = new Button("Back");
+            styleButton(saveCode); styleButton(clearCode); styleButton(back);
+            saveCode.setOnAction(saveEvent -> {
+                BetaAccessCodeStore.saveAccessCode(codeInput.getText());
+                saveStatus.setText("Beta access code saved.");
+            });
+            clearCode.setOnAction(clearEvent -> {
+                BetaAccessCodeStore.saveAccessCode("");
+                codeInput.clear();
+                saveStatus.setText("Beta access code cleared.");
+            });
+            back.setOnAction(backEvent -> settings.getScene().setRoot(page));
+            VBox betaPage = new VBox(14, betaTitle, instructions, codeInput,
+                    new HBox(8, saveCode, clearCode), saveStatus, back);
+            betaPage.setPadding(new Insets(24));
+            betaPage.setStyle("-fx-background-color: #002439; -fx-font-family: 'Footlight MT Light';");
+            settings.getScene().setRoot(betaPage);
+        });
+        customize.setOnAction(e -> {
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.initOwner(settings);
+            dialog.setTitle("Customize Interface");
+            ToggleGroup choices = new ToggleGroup();
+            RadioButton removeText = new RadioButton("Remove Text Portion");
+            RadioButton removeScreenshot = new RadioButton("Remove Screenshot Portion");
+            RadioButton defaultView = new RadioButton("Default Interface");
+            removeText.setToggleGroup(choices); removeScreenshot.setToggleGroup(choices); defaultView.setToggleGroup(choices);
+            String choice = java.util.prefs.Preferences.userNodeForPackage(SidePanel.class).get("interface_mode", "default");
+            (choice.equals("no-text") ? removeText : choice.equals("no-screenshot") ? removeScreenshot : defaultView).setSelected(true);
+            VBox options = new VBox(14, removeText, removeScreenshot, defaultView);
+            options.setPadding(new Insets(16));
+            dialog.getDialogPane().setContent(options);
+            dialog.getDialogPane().getButtonTypes().addAll(ButtonType.APPLY, ButtonType.CANCEL);
+            dialog.showAndWait().filter(ButtonType.APPLY::equals).ifPresent(result -> {
+                String selected = removeText.isSelected() ? "no-text" : removeScreenshot.isSelected() ? "no-screenshot" : "default";
+                java.util.prefs.Preferences.userNodeForPackage(SidePanel.class).put("interface_mode", selected);
+                applyInterfacePreference(screenshotCard, textCard);
+            });
+        });
+        settings.setScene(new Scene(page, 360, 240));
+        settings.show();
+    }
+
+    private void applyInterfacePreference(VBox screenshotCard, VBox textCard) {
+        String mode = java.util.prefs.Preferences.userNodeForPackage(SidePanel.class).get("interface_mode", "default");
+        screenshotCard.setVisible(!mode.equals("no-screenshot"));
+        screenshotCard.setManaged(!mode.equals("no-screenshot"));
+        textCard.setVisible(!mode.equals("no-text"));
+        textCard.setManaged(!mode.equals("no-text"));
     }
 
     // CREATE INDIVIDUAL SCREENSHOT PREVIEW
@@ -566,7 +693,7 @@ public class SidePanel {
         Button deleteButton = new Button("✕");
 
         deleteButton.setStyle(
-                "-fx-background-color: #222222;" +
+                "-fx-background-color: #002439;" +
                         "-fx-background-radius: 50%;" +
                         "-fx-text-fill: white;" +
                         "-fx-font-size: 18px;" +
@@ -636,7 +763,7 @@ public class SidePanel {
         card.setPadding(new Insets(20));
 
         card.setStyle(
-                "-fx-background-color: #252A34;" +
+                "-fx-background-color: #005066; -fx-font-family: 'Footlight MT Light';" +
                         "-fx-background-radius: 12;"
         );
     }
@@ -646,9 +773,9 @@ public class SidePanel {
     private void styleButton(Labeled button) {
 
         button.setStyle(
-                "-fx-background-color: #E0E0E0;" +
+                "-fx-background-color: #78cce2;" +
                         "-fx-background-radius: 5;" +
-                        "-fx-text-fill: #222222;" +
+                        "-fx-text-fill: #002439;" +
                         "-fx-font-size: 12px;" +
                         "-fx-cursor: hand;"
         );

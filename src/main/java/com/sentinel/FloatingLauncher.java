@@ -4,6 +4,8 @@ import javafx.animation.*;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.stage.Screen;
@@ -34,6 +36,7 @@ public class FloatingLauncher {
 
     private boolean targetVisible = false;
     private boolean mainWindowOpen = false;
+    private boolean stopped = false;
 
     public FloatingLauncher(Stage mainStage) {
         this.mainStage = mainStage;
@@ -53,18 +56,21 @@ public class FloatingLauncher {
         launcherStage.initStyle(StageStyle.TRANSPARENT);
         launcherStage.setAlwaysOnTop(true);
 
-        Button logo = new Button("⬡");
+        ImageView logoImage = new ImageView(new Image(App.class.getResourceAsStream("/genuine-logo.jpg")));
+        logoImage.setFitWidth(44);
+        logoImage.setFitHeight(44);
+        logoImage.setPreserveRatio(true);
+        Button logo = new Button("", logoImage);
 
         logo.setPrefSize(54, 54);
 
         logo.setStyle(
-                "-fx-background-color: #252A34;" +
+                "-fx-background-color: #002439;" +
                         "-fx-background-radius: 27;" +
-                        "-fx-border-color: #42A5F5;" +
+                "-fx-border-color: #78cce2;" +
                         "-fx-border-radius: 27;" +
                         "-fx-border-width: 1.5;" +
-                        "-fx-text-fill: #42A5F5;" +
-                        "-fx-font-size: 28px;" +
+                        "-fx-padding: 2;" +
                         "-fx-cursor: hand;"
         );
 
@@ -120,9 +126,17 @@ public class FloatingLauncher {
         mouseMonitor.start();
     }
 
+    public void stop() {
+        stopped = true;
+        hideDelay.stop();
+        if (mouseMonitor != null) mouseMonitor.stop();
+        if (animation != null) animation.stop();
+        if (launcherStage != null) launcherStage.close();
+    }
+
     private void checkMousePosition() {
 
-        if (mainWindowOpen) {
+        if (mainWindowOpen || stopped) {
             return;
         }
 
@@ -192,7 +206,10 @@ public class FloatingLauncher {
         slide.setFromX(root.getTranslateX());
         slide.setToX(0);
 
-        animation = new ParallelTransition(fade, slide);
+        RotateTransition spin = new RotateTransition(Duration.millis(420), root);
+        spin.setFromAngle(-160);
+        spin.setToAngle(0);
+        animation = new ParallelTransition(fade, slide, spin);
 
         animation.play();
     }
@@ -225,12 +242,16 @@ public class FloatingLauncher {
         slide.setFromX(root.getTranslateX());
         slide.setToX(12);
 
-        animation = new ParallelTransition(fade, slide);
+        RotateTransition spin = new RotateTransition(Duration.millis(420), root);
+        spin.setFromAngle(root.getRotate());
+        spin.setToAngle(root.getRotate() + 160);
+        animation = new ParallelTransition(fade, slide, spin);
 
         animation.setOnFinished(event -> {
 
             if (!targetVisible) {
                 launcherStage.hide();
+                root.setRotate(0);
             }
         });
 

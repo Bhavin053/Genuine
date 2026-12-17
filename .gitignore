@@ -1,4 +1,5 @@
 target/
+.maven-cache/
 .venv/
 venv/
 __pycache__/

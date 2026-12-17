@@ -97,7 +97,7 @@ public class ScreenshotCapture {
             captureStage.setWidth(screenBounds.getWidth());
             captureStage.setHeight(screenBounds.getHeight());
 
-            captureStage.setTitle("Sentinel Screenshot Selection");
+            captureStage.setTitle("Genuine Screenshot Selection");
 
             // Crosshair cursor.
 

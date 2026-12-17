@@ -49,7 +49,7 @@ public class PythonConnector {
             }
 
             throw new RuntimeException(
-                    "Could not connect to Sentinel Python Engine.", e
+                    "Could not connect to Genuine analysis engine.", e
             );
         }
     }
@@ -71,7 +71,7 @@ public class PythonConnector {
             );
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new IllegalStateException(
-                        "Hosted Sentinel service returned HTTP " + response.statusCode()
+                        "Hosted Genuine service returned HTTP " + response.statusCode()
                 );
             }
         } catch (IOException | InterruptedException error) {
@@ -79,7 +79,7 @@ public class PythonConnector {
                 Thread.currentThread().interrupt();
             }
             throw new IllegalStateException(
-                    "Could not reach the hosted Sentinel service. Check the service URL and try again.",
+                    "Could not reach the hosted Genuine service. Check the service URL and try again.",
                     error
             );
         }
@@ -178,6 +178,35 @@ public class PythonConnector {
         });
     }
 
+    public static CompletableFuture<String> compareIdentityAsync(
+            String firstUsername, String firstPlatform, String firstHandle,
+            String secondUsername, String secondPlatform, String secondHandle) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                ensureServiceReady();
+                String json = """
+                        {"first_username":"%s","first_platform":"%s","first_handle":"%s",
+                         "second_username":"%s","second_platform":"%s","second_handle":"%s"}
+                        """.formatted(escapeJson(firstUsername), escapeJson(firstPlatform),
+                        escapeJson(firstHandle), escapeJson(secondUsername),
+                        escapeJson(secondPlatform), escapeJson(secondHandle));
+                HttpRequest.Builder builder = HttpRequest.newBuilder()
+                        .uri(endpoint("/compare-identity"))
+                        .header("Content-Type", "application/json");
+                addBetaAccessCode(builder);
+                HttpResponse<String> response = HttpClient.newHttpClient().send(
+                        builder.POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    throw new RuntimeException("Python returned HTTP " + response.statusCode() + ": " + response.body());
+                }
+                return response.body();
+            } catch (Exception e) {
+                throw new RuntimeException("Identity comparison failed: " + rootMessage(e), e);
+            }
+        });
+    }
+
 
     // SCREENSHOT TRANSMISSION
 
@@ -186,7 +215,7 @@ public class PythonConnector {
 
         return CompletableFuture.supplyAsync(() -> {
 
-            String boundary = "----SentinelBoundary" + UUID.randomUUID();
+            String boundary = "----GenuineBoundary" + UUID.randomUUID();
 
             try {
 

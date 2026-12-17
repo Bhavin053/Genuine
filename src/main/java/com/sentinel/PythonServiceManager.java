@@ -35,14 +35,14 @@ public final class PythonServiceManager {
         Path projectRoot = findProjectRoot();
         if (projectRoot == null) {
             throw new IllegalStateException(
-                    "Could not locate the Sentinel project files needed to start the Python service."
+                    "Could not locate the Genuine project files needed to start the Python service."
             );
         }
 
         Path engineDirectory = projectRoot.resolve("src/main/java/com/sentinel/AIEngine");
         Path serverScript = engineDirectory.resolve("server.py");
         if (!Files.isRegularFile(serverScript)) {
-            throw new IllegalStateException("Sentinel's Python service file is missing: " + serverScript);
+            throw new IllegalStateException("Genuine's Python service file is missing: " + serverScript);
         }
 
         Path python = findVirtualEnvironmentPython(projectRoot);
@@ -54,7 +54,7 @@ public final class PythonServiceManager {
         }
         command.add(serverScript.toString());
 
-        Path logFile = Path.of(System.getProperty("java.io.tmpdir"), "sentinel-python-service.log");
+        Path logFile = Path.of(System.getProperty("java.io.tmpdir"), "genuine-python-service.log");
         try {
             ProcessBuilder builder = new ProcessBuilder(command)
                     .directory(engineDirectory.toFile())
@@ -107,7 +107,7 @@ public final class PythonServiceManager {
                     HttpResponse.BodyHandlers.ofString()
             );
             return response.statusCode() == 200
-                    && response.body().contains("Sentinel Python analysis engine is running");
+                    && response.body().contains("Genuine Python analysis engine is running");
         } catch (IOException error) {
             return false;
         } catch (InterruptedException error) {
@@ -157,7 +157,7 @@ public final class PythonServiceManager {
             // Keep the startup message useful even if no log was produced.
         }
         return new IllegalStateException(
-                "Sentinel could not start its Python analysis service. Check its dependencies and Python installation." + details
+                "Genuine could not start its Python analysis service. Check its dependencies and Python installation." + details
         );
     }
 

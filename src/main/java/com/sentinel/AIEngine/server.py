@@ -1,4 +1,4 @@
-"""Local HTTP bridge between the Sentinel desktop app and Python analysis."""
+"""Local HTTP bridge between the Genuine desktop app and Python analysis."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from identity_analyser import KNOWN_IDENTITIES, analyse_sender
 from internet_search import search_web
 
 
-app = FastAPI(title="Sentinel Analysis Engine")
+app = FastAPI(title="Genuine Analysis Engine")
 
 MAX_ANALYSES_PER_CLIENT_PER_HOUR = 20
 MAX_ANALYSES_PER_DAY = 100
@@ -40,6 +40,64 @@ _daily_search_count = 0
 class MessageRequest(BaseModel):
     sender: str = ""
     message: str
+
+
+class IdentityRequest(BaseModel):
+    first_username: str
+    first_platform: str
+    first_handle: str
+    second_username: str
+    second_platform: str
+    second_handle: str
+
+
+def compare_identity_profiles(body: IdentityRequest) -> str:
+    profiles = [
+        (body.first_username.strip(), body.first_platform.strip(), body.first_handle.strip()),
+        (body.second_username.strip(), body.second_platform.strip(), body.second_handle.strip()),
+    ]
+    if any(not all(profile) for profile in profiles):
+        raise HTTPException(status_code=422, detail="Complete the name, platform, and @handle for both profiles.")
+    findings = []
+    evidence = [[], []]
+    if not os.getenv("TAVILY_API_KEY"):
+        findings.append("Public web research unavailable: search is not configured.")
+    else:
+        for index, (name, platform, handle) in enumerate(profiles):
+            query = f'"{handle.lstrip("@")}" {platform} {name} profile recent posts verified account created'
+            try:
+                results = search_with_daily_cap(query)
+                findings.append(f"{platform} {handle}: {len(results)} public search result(s).")
+                for item in results[:3]:
+                    excerpt = (item.get("content") or "").replace("\n", " ").strip()
+                    title = item.get("title") or "Search result"
+                    findings.append(f"- {title}: {item.get('url', '')}")
+                    if excerpt:
+                        findings.append(f"  {excerpt[:350]}")
+                    evidence[index].append((title + " " + excerpt).lower())
+            except RuntimeError as error:
+                findings.append(f"Search for {platform} {handle} unavailable: {error}")
+
+    # A deliberately conservative heuristic: search snippets are not verified platform metadata.
+    score = 50
+    reasons = ["Starting estimate is 50% because public search snippets cannot establish account ownership."]
+    for index, (name, platform, handle) in enumerate(profiles):
+        joined = " ".join(evidence[index])
+        if "verified" in joined or "✓" in joined or "✔" in joined:
+            score += 5 if index == 0 else -5
+            reasons.append(f"A search snippet mentions verification for profile {index + 1}; this is weak, unconfirmed evidence.")
+        if "joined" in joined or "created" in joined:
+            reasons.append(f"Search results mention account age for profile {index + 1}, but do not provide a reliable comparable creation date.")
+    score = max(5, min(95, score))
+    likely = "Profile 2 may be impersonating profile 1" if score >= 60 else "Profile 1 may be impersonating profile 2" if score <= 40 else "Available evidence does not distinguish the profiles"
+    return "\n".join([
+        f"Estimated impersonation likelihood: {score}% that profile 2 is impersonating profile 1.",
+        f"Assessment: {likely}.",
+        "This is a rough estimate, not a verified probability or identity claim.",
+        "Evidence and limits:", *[f"- {line}" for line in findings],
+        "Scoring notes:", *[f"- {reason}" for reason in reasons],
+        "Genuine cannot reliably compare full recent post histories, posting-time patterns, or writing style from search snippets alone. Verify account creation dates and verification badges directly on each platform.",
+    ])
 
 
 def format_analysis(sender: str, message: str) -> str:
@@ -156,7 +214,7 @@ def reserve_analysis_request(request: Request) -> None:
         if len(client_requests) >= MAX_ANALYSES_PER_CLIENT_PER_HOUR:
             raise HTTPException(status_code=429, detail="Hourly analysis limit reached for this network.")
         if _daily_analysis_count >= MAX_ANALYSES_PER_DAY:
-            raise HTTPException(status_code=429, detail="Sentinel's daily beta analysis limit has been reached.")
+            raise HTTPException(status_code=429, detail="Genuine's daily beta analysis limit has been reached.")
 
         client_requests.append(now)
         _daily_analysis_count += 1
@@ -172,7 +230,7 @@ def search_with_daily_cap(query: str) -> list[dict]:
             _daily_search_count = 0
             _client_requests.clear()
         if _daily_search_count >= MAX_SEARCHES_PER_DAY:
-            raise RuntimeError("Sentinel's daily web research limit has been reached.")
+            raise RuntimeError("Genuine's daily web research limit has been reached.")
         _daily_search_count += 1
     return search_web(query)
 
@@ -188,12 +246,12 @@ def require_beta_access(request: Request) -> None:
     if not supplied_code.startswith("Bearer ") or not hmac.compare_digest(
         supplied_code[7:], expected_code
     ):
-        raise HTTPException(status_code=401, detail="A valid Sentinel beta access code is required. Set it in Sentinel Settings.")
+        raise HTTPException(status_code=401, detail="A valid Genuine beta access code is required. Set it in Genuine Settings.")
 
 
 @app.get("/java-test", response_class=PlainTextResponse)
 def java_test() -> str:
-    return "Sentinel Python analysis engine is running."
+    return "Genuine Python analysis engine is running."
 
 
 @app.post("/analyse-message", response_class=PlainTextResponse)
@@ -205,6 +263,15 @@ def analyse_message(body: MessageRequest, request: Request) -> str:
     if not body.message.strip():
         raise HTTPException(status_code=422, detail="Message cannot be empty.")
     return format_analysis(body.sender.strip(), body.message.strip())
+
+
+@app.post("/compare-identity", response_class=PlainTextResponse)
+def compare_identity(body: IdentityRequest, request: Request) -> str:
+    require_beta_access(request)
+    reserve_analysis_request(request)
+    if any(len(value) > 500 for value in body.model_dump().values()):
+        raise HTTPException(status_code=413, detail="Profile information is too long.")
+    return compare_identity_profiles(body)
 
 
 @app.post("/analyse-screenshots", response_class=PlainTextResponse)

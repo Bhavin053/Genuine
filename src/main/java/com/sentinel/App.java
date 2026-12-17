@@ -1,161 +1,93 @@
 package com.sentinel;
 
-import javafx.application.Platform;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
 
-import java.util.concurrent.CompletableFuture;
-
 public class App extends Application {
+    private FloatingLauncher floatingLauncher;
+    private Button startButton;
+    private Button terminateButton;
+    private Label status;
 
-    @Override
-    public void start(Stage stage) {
+    @Override public void start(Stage stage) {
         Platform.setImplicitExit(false);
-
-        // HEADER
-        Label logo = new Label("⬡");
-        logo.setStyle("-fx-text-fill: #42A5F5; -fx-font-size: 30px;");
-
-        Label title = new Label("SENTINEL");
-        title.setFont(Font.font("Footlight MT Light", FontWeight.BOLD, 32));
-        title.setTextFill(Color.WHITE);
-
-        HBox header = new HBox(12, logo, title);
-        header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(20));
-
-        // WELCOME SECTION
-        Label heading = new Label("Your Digital Security Assistant");
-        heading.setFont(Font.font("Arial", FontWeight.BOLD, 20));
-        heading.setTextFill(Color.WHITE);
-
-        Label subtitle = new Label(
-                "Verify messages before you trust them."
-        );
-        subtitle.setTextFill(Color.LIGHTGRAY);
-
-        VBox welcome = new VBox(8, heading, subtitle);
-        welcome.setPadding(new Insets(15, 20, 20, 20));
-
-        // SCREENSHOT SECTION
-        Label screenshotTitle = new Label("SCREENSHOT ANALYSIS");
-        screenshotTitle.setStyle("-fx-text-fill: white; -fx-font-size: 15px;");
-
-        Label screenshotDescription =
-                new Label("Capture or upload a message for analysis.");
-
-        screenshotDescription.setTextFill(Color.LIGHTGRAY);
-
-        Button captureButton = new Button("Capture Screen");
-        Button uploadButton = new Button("Upload Image");
-
-        HBox screenshotButtons = new HBox(12, captureButton, uploadButton);
-
-        VBox screenshotCard = new VBox(
-                15,
-                screenshotTitle,
-                screenshotDescription,
-                screenshotButtons
-        );
-
-        // TEXT SECTION
-        Label textTitle = new Label("TEXT ANALYSIS");
-        textTitle.setStyle("-fx-text-fill: white; -fx-font-size: 15px;");
-
-        Label textDescription =
-                new Label("Paste a message you want to verify.");
-
-        textDescription.setTextFill(Color.LIGHTGRAY);
-
-        TextArea messageInput = new TextArea();
-        messageInput.setPromptText("Paste your message here...");
-        messageInput.setPrefRowCount(4);
-        messageInput.setWrapText(true);
-
-        Button analyseButton = new Button("Analyse Message");
-
-        VBox textCard = new VBox(
-                15,
-                textTitle,
-                textDescription,
-                messageInput,
-                analyseButton
-        );
-
-        // CARD STYLING
-        String cardStyle =
-                "-fx-background-color: #252A34;" +
-                        "-fx-background-radius: 12;";
-
-        screenshotCard.setStyle(cardStyle);
-        textCard.setStyle(cardStyle);
-
-        screenshotCard.setPadding(new Insets(20));
-        textCard.setPadding(new Insets(20));
-
-        // FOOTER
-        Button historyButton = new Button("Recent Activity");
-        Button settingsButton = new Button("Settings");
-
-        HBox footer = new HBox(15, historyButton, settingsButton);
-        footer.setAlignment(Pos.CENTER);
-        footer.setPadding(new Insets(20));
-
-        // MAIN LAYOUT
-        VBox root = new VBox(
-                header,
-                welcome,
-                screenshotCard,
-                textCard,
-                footer
-        );
-
-        root.setPadding(new Insets(10));
-        root.setSpacing(15);
-        root.setStyle("-fx-background-color: #171B24;");
-
-        Scene scene = new Scene(root, 650, 750);
-
-        stage.setTitle("Sentinel");
-        stage.setScene(scene);
-        stage.setMinWidth(550);
-        stage.setMinHeight(650);
-
-        stage.setOnCloseRequest(event -> {
-            event.consume();
-            stage.hide();
+        ImageView logo = new ImageView(new Image(App.class.getResourceAsStream("/genuine-logo.jpg")));
+        logo.setFitWidth(104); logo.setFitHeight(104); logo.setPreserveRatio(true);
+        Label title = new Label("Genuine");
+        title.setFont(Font.font("Footlight MT Light", 38));
+        title.setTextFill(Color.web("#78cce2"));
+        Label about = new Label("A careful second look at suspicious messages and online identities.");
+        about.setWrapText(true); about.setMaxWidth(430);
+        about.setTextFill(Color.web("#e4eff0"));
+        about.setFont(Font.font("Footlight MT Light", 20));
+        status = new Label("Genuine is not running");
+        status.setTextFill(Color.web("#78cce2"));
+        Button tutorial = new Button("Tutorial?");
+        startButton = new Button("Start Genuine");
+        terminateButton = new Button("Terminate Genuine");
+        for (Button b : new Button[]{tutorial, startButton, terminateButton}) {
+            b.setFont(Font.font("Footlight MT Light", 17));
+            b.setStyle("-fx-background-color: #78cce2; -fx-text-fill: #002439; -fx-background-radius: 9; -fx-padding: 10 18; -fx-cursor: hand;");
+        }
+        terminateButton.setVisible(false); terminateButton.setManaged(false);
+        tutorial.setOnAction(e -> showTutorial(stage));
+        startButton.setOnAction(e -> startGenuine(stage));
+        terminateButton.setOnAction(e -> terminateGenuine());
+        Region spacer = new Region(); VBox.setVgrow(spacer, Priority.ALWAYS);
+        HBox actions = new HBox(12, tutorial, startButton);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        HBox terminateRow = new HBox(terminateButton);
+        terminateRow.setAlignment(Pos.CENTER_LEFT);
+        VBox root = new VBox(18, logo, title, about, status, spacer, terminateRow, actions);
+        root.setAlignment(Pos.TOP_LEFT); root.setPadding(new Insets(34));
+        root.setStyle("-fx-background-color: #002439; -fx-font-family: 'Footlight MT Light';");
+        stage.setTitle("Genuine"); stage.setScene(new Scene(root, 560, 440));
+        stage.setMinWidth(500); stage.setMinHeight(390);
+        stage.setOnCloseRequest(e -> {
+            if (floatingLauncher != null) floatingLauncher.stop();
+            Platform.exit();
         });
-
-        CompletableFuture.runAsync(PythonConnector::ensureServiceReady)
-                .exceptionally(error -> {
-                    Platform.runLater(() -> {
-                        Alert alert = new Alert(Alert.AlertType.WARNING);
-                        alert.setTitle("Analysis Service Unavailable");
-                        alert.setHeaderText("Sentinel could not start its Python service");
-                        Throwable cause = error.getCause() == null ? error : error.getCause();
-                        alert.setContentText(cause.getMessage());
-                        alert.show();
-                    });
-                    return null;
-                });
-
-        new FloatingLauncher(stage).show();
+        stage.show();
     }
 
-    public static void main(String[] args) {
-        launch(args);
+    private void startGenuine(Stage owner) {
+        if (floatingLauncher == null) {
+            floatingLauncher = new FloatingLauncher(owner);
+            floatingLauncher.show();
+        }
+        status.setText("Genuine is now running");
+        startButton.setText("Genuine is now running");
+        startButton.setDisable(true);
+        terminateButton.setVisible(true); terminateButton.setManaged(true);
     }
 
-    @Override
-    public void stop() {
-        PythonServiceManager.stop();
+    private void terminateGenuine() {
+        if (floatingLauncher != null) floatingLauncher.stop();
+        floatingLauncher = null;
+        status.setText("Genuine is not running");
+        startButton.setText("Start Genuine"); startButton.setDisable(false);
+        terminateButton.setVisible(false); terminateButton.setManaged(false);
     }
+
+    private void showTutorial(Stage owner) {
+        Alert tutorial = new Alert(Alert.AlertType.INFORMATION);
+        tutorial.initOwner(owner); tutorial.setTitle("Genuine Tutorial");
+        tutorial.setHeaderText("Getting started with Genuine");
+        tutorial.setContentText("1. Click Start Genuine.\n2. Move your pointer to the right edge of the screen to reveal the floating Genuine icon.\n3. Click it to open the analysis panel.\n4. Choose Cybersecurity Check or Unique Identity Check and enter the details to analyze.\n5. Use Settings to enter your beta access code or customize the interface.\n6. Return here and click Terminate Genuine to stop the floating launcher.");
+        tutorial.getDialogPane().setPrefWidth(470); tutorial.showAndWait();
+    }
+
+    public static void main(String[] args) { launch(args); }
+
+    @Override public void stop() { PythonServiceManager.stop(); }
 }
