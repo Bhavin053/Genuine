@@ -16,6 +16,8 @@ import javax.imageio.ImageIO;
 public class PythonConnector {
 
     private static final String LOCAL_SERVER_URL = "http://127.0.0.1:8000";
+    private static final String DEFAULT_SERVER_URL =
+            "https://sentinel-analysis-api.onrender.com";
 
 
     // SYNCHRONOUS CONNECTION TEST
@@ -97,7 +99,7 @@ public class PythonConnector {
             configured = System.getenv("SENTINEL_API_BASE_URL");
         }
         if (configured == null || configured.isBlank()) {
-            return LOCAL_SERVER_URL;
+            return DEFAULT_SERVER_URL;
         }
         String baseUrl = configured.trim();
         while (baseUrl.endsWith("/")) {
