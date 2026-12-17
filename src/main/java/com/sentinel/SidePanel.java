@@ -351,14 +351,7 @@ public class SidePanel {
                     analyseButton.setDisable(false);
                     analyseButton.setText("Analyse Message");
 
-                    Alert alert = new Alert(Alert.AlertType.ERROR);
-
-                    alert.setTitle("Transmission Failed");
-                    alert.setHeaderText("Could not send input to Python.");
-
-                    alert.setContentText(error.getMessage());
-
-                    alert.showAndWait();
+                    showTransmissionError(error);
 
                 });
 
@@ -544,6 +537,30 @@ public class SidePanel {
         );
 
         panelStage.show();
+    }
+
+    private void showTransmissionError(Throwable error) {
+        StringBuilder details = new StringBuilder();
+        Throwable cause = error;
+        while (cause != null) {
+            if (details.length() > 0) details.append("\nCaused by: ");
+            details.append(cause.getClass().getName());
+            if (cause.getMessage() != null && !cause.getMessage().isBlank()) {
+                details.append(": ").append(cause.getMessage());
+            }
+            cause = cause.getCause();
+        }
+        TextArea detailText = new TextArea(details.toString());
+        detailText.setEditable(false);
+        detailText.setWrapText(true);
+        detailText.setPrefRowCount(8);
+        detailText.setPrefColumnCount(48);
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Transmission Failed");
+        alert.setHeaderText("Could not send the screenshot or message.");
+        alert.getDialogPane().setContent(detailText);
+        alert.getDialogPane().setPrefWidth(620);
+        alert.showAndWait();
     }
 
     private void showScreenshotHistory() {
