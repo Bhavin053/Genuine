@@ -1,11 +1,11 @@
 services:
   - type: web
     name: sentinel-analysis-api
-    runtime: python
+    runtime: docker
     plan: free
     rootDir: src/main/java/com/sentinel/AIEngine
-    buildCommand: apt-get update && apt-get install -y tesseract-ocr && pip install -r requirements.txt
-    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /java-test
     envVars:
       - key: TAVILY_API_KEY
